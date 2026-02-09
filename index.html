@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试换装生成器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 2s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen p-8">
+    <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden">
+        <div class="bg-blue-600 px-8 py-6">
+            <h1 class="text-2xl font-bold text-white">工作流客户端</h1>
+            <p class="text-blue-100 mt-2">上传本地图片，自动生成换装效果</p>
+        </div>
+
+        <div class="p-8 space-y-6">
+            <!-- 配置部分 (已隐藏) -->
+            <div class="hidden">
+                <input type="password" id="apiToken" value="pat_uQSXKHDo1DuJUdPZxWwXRTCcFCT1pM9OCWjQdoCInVYwkWDHoe9rBJDhFX1pYbDT">
+                <input type="text" id="workflowId" value="7604845966759657508">
+            </div>
+
+            <!-- 输入部分 -->
+            <div>
+                <h2 class="text-lg font-semibold text-gray-700 mb-4">图片上传</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- 服装图片 -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">服装图片 </label>
+                        <div class="relative border-2 border-dashed border-gray-300 rounded-lg p-4 hover:border-blue-500 transition-colors cursor-pointer text-center h-64 flex flex-col items-center justify-center" id="dropZoneClothe">
+                            <input type="file" id="clothePhoto" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                            <img id="clothePreview" src="" alt="预览" class="max-h-full max-w-full object-contain hidden z-10">
+                            <div id="clothePlaceholder" class="text-gray-400">
+                                <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48">
+                                    <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                <p class="mt-1 text-sm">点击或拖拽上传服装图</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 人物图片 -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">人物图片 </label>
+                        <div class="relative border-2 border-dashed border-gray-300 rounded-lg p-4 hover:border-blue-500 transition-colors cursor-pointer text-center h-64 flex flex-col items-center justify-center" id="dropZonePerson">
+                            <input type="file" id="personPhoto" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                            <img id="personPreview" src="" alt="预览" class="max-h-full max-w-full object-contain hidden z-10">
+                            <div id="personPlaceholder" class="text-gray-400">
+                                <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48">
+                                    <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                <p class="mt-1 text-sm">点击或拖拽上传人物图</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 按钮 -->
+            <div class="flex justify-center pt-4">
+                <button id="generateBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-full shadow-lg transform transition hover:scale-105 flex items-center disabled:opacity-50 disabled:cursor-not-allowed">
+                    <span id="btnText">开始生成</span>
+                    <div id="btnLoader" class="loader ml-3 hidden"></div>
+                </button>
+            </div>
+
+            <!-- 日志/状态 -->
+            <div id="statusArea" class="hidden bg-gray-900 text-green-400 p-4 rounded-md font-mono text-sm overflow-x-auto whitespace-pre-wrap max-h-40"></div>
+
+            <!-- 结果展示 -->
+            <div id="resultSection" class="hidden">
+                <h2 class="text-lg font-semibold text-gray-700 mb-4 border-t pt-6">生成结果</h2>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="imageGrid">
+                    <!-- 图片将在这里动态插入 -->
+                </div>
+                <div class="mt-6 flex justify-center">
+                    <button id="downloadAllBtn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-6 rounded-lg shadow transition hidden">
+                        下载所有图片
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 逻辑脚本 -->
+    <script type="module">
+        import { CozeAPI } from 'https://esm.sh/@coze/api?bundle';
+
+        // 文件预览逻辑
+        function setupFilePreview(inputId, imgId, placeholderId) {
+            const input = document.getElementById(inputId);
+            const img = document.getElementById(imgId);
+            const placeholder = document.getElementById(placeholderId);
+
+            input.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        img.src = e.target.result;
+                        img.classList.remove('hidden');
+                        placeholder.classList.add('hidden');
+                    }
+                    reader.readAsDataURL(file);
+                } else {
+                    img.classList.add('hidden');
+                    placeholder.classList.remove('hidden');
+                }
+            });
+        }
+
+        setupFilePreview('clothePhoto', 'clothePreview', 'clothePlaceholder');
+        setupFilePreview('personPhoto', 'personPreview', 'personPlaceholder');
+
+        // 主逻辑
+        const generateBtn = document.getElementById('generateBtn');
+        const btnText = document.getElementById('btnText');
+        const btnLoader = document.getElementById('btnLoader');
+        const statusArea = document.getElementById('statusArea');
+        const resultSection = document.getElementById('resultSection');
+        const imageGrid = document.getElementById('imageGrid');
+        const downloadAllBtn = document.getElementById('downloadAllBtn');
+
+        function log(msg) {
+            statusArea.classList.remove('hidden');
+            const time = new Date().toLocaleTimeString();
+            statusArea.textContent += `[${time}] ${msg}\n`;
+            statusArea.scrollTop = statusArea.scrollHeight;
+        }
+
+        // 提取 JSON 的辅助函数
+        function extractJson(str) {
+            try {
+                // 尝试直接解析
+                return JSON.parse(str);
+            } catch (e) {
+                // 如果包含非 JSON 字符，尝试提取
+                const match = str.match(/\{[\s\S]*\}/);
+                if (match) {
+                    try {
+                        return JSON.parse(match[0]);
+                    } catch (e2) {}
+                }
+                return null;
+            }
+        }
+
+        generateBtn.addEventListener('click', async () => {
+            const token = document.getElementById('apiToken').value.trim();
+            const workflowId = document.getElementById('workflowId').value.trim();
+            const clotheFile = document.getElementById('clothePhoto').files[0];
+            const personFile = document.getElementById('personPhoto').files[0];
+
+            if (!clotheFile || !personFile) {
+                alert('请上传所有必要的图片');
+                return;
+            }
+
+            // 重置状态
+            generateBtn.disabled = true;
+            btnText.textContent = '处理中...';
+            btnLoader.classList.remove('hidden');
+            statusArea.textContent = '';
+            statusArea.classList.remove('hidden');
+            resultSection.classList.add('hidden');
+            imageGrid.innerHTML = '';
+            
+            try {
+                log('正在初始化...');
+                
+                const client = new CozeAPI({
+                    token: token,
+                    baseURL: 'https://api.coze.cn',
+                    allowPersonalAccessTokenInBrowser: true
+                });
+
+                // 1. 上传图片
+                log('正在上传服装图片...');
+                const clotheUpload = await client.files.upload({ file: clotheFile });
+                const clotheId = clotheUpload.id; // 获取文件 ID
+                log(`服装图片上传成功 (ID: ${clotheId})`);
+
+                log('正在上传人物图片...');
+                const personUpload = await client.files.upload({ file: personFile });
+                const personId = personUpload.id; // 获取文件 ID
+                log(`人物图片上传成功 (ID: ${personId})`);
+
+                // 2. 调用工作流
+                log(`开始调用工作流: ${workflowId}`);
+                
+                // 按照用户提示：上传 file_id 应该用 {"file_id": "xxx"} 的 JSON 字符串格式，或者对象格式
+                // Coze SDK 的 parameters 会被序列化
+                // 尝试修改参数格式
+                const stream = await client.workflows.runs.stream({
+                    workflow_id: workflowId,
+                    parameters: {
+                        // 如果工作流参数定义为 Image 类型，Coze 文档建议传入 Identity 对象： { "file_id": "xxx" }
+                        // 注意：对于流式 API，通常 SDK 会处理对象序列化。
+                        // 如果失败，可能需要尝试 JSON.stringify({ file_id: ... })
+                        clothePhoto: { file_id: clotheId },
+                        personPhoto: { file_id: personId }
+                    }
+                });
+
+                log('连接成功，正在接收数据流...');
+                
+                let foundImages = [];
+
+                for await (const part of stream) {
+                    if (part.event === 'Message') {
+                        log(`收到消息: ${part.data.content}`);
+                        // 解析消息中的 JSON
+                        const content = part.data.content;
+                        const json = extractJson(content);
+                        
+                        if (json && json.photos && Array.isArray(json.photos)) {
+                            log(`捕获到生成结果: 发现 ${json.photos.length} 张图片`);
+                            foundImages = foundImages.concat(json.photos);
+                        } else if (json && Array.isArray(json)) {
+                             // 有时候直接返回数组
+                             const imgs = json.filter(item => typeof item === 'string' && item.startsWith('http'));
+                             if (imgs.length > 0) foundImages = foundImages.concat(imgs);
+                        } else if (json && typeof json === 'object') {
+                             // 尝试查找对象中的所有 value 是否有 url
+                             const values = Object.values(json).flat();
+                             const imgs = values.filter(item => typeof item === 'string' && item.match(/^https?:\/\//));
+                             if (imgs.length > 0) {
+                                 foundImages = foundImages.concat(imgs);
+                                 log(`从JSON对象中找到 ${imgs.length} 个链接`);
+                             }
+                        } else {
+                            // 尝试正则匹配
+                            const urls = content.match(/https?:\/\/[^\s"']+/g);
+                            if (urls) {
+                                // 过滤掉明显不是图片的链接（可选）
+                                foundImages = foundImages.concat(urls);
+                            }
+                        }
+                    } else if (part.event === 'Error') {
+                        // 打印完整的 data 对象，以便调试
+                        console.log('Error Event Data:', part.data);
+                        const code = part.data ? part.data.code : 'unknown';
+                        const msg = part.data ? part.data.msg : 'unknown error';
+                        log(`错误: ${code} - ${msg}`);
+                        
+                        // 自动处理 Token 过期
+                        if (code === 700012006 || code === 4010000) {
+                            alert('Token 已过期或无效！请联系管理员更新 Token。');
+                            // 临时调试：如果 Token 过期，允许用户手动输入临时 Token
+                            const newToken = prompt('Token 已过期。请输入新的 Token 继续测试：');
+                            if (newToken) {
+                                document.getElementById('apiToken').value = newToken;
+                                alert('Token 已临时更新，请再次点击生成按钮。');
+                            }
+                        }
+                    } else if (part.event === 'Done') {
+                        log('工作流执行完成！');
+                        // 某些工作流的 Done 事件可能不包含数据，或者数据格式不同
+                        // 但既然我们已经在 Message 事件中捕获到了数据，这里就可以忽略警告
+                    }
+                }
+
+                if (foundImages.length > 0) {
+                    // 过滤并展示
+                    // 去除 query string 中的签名等可能导致的重复（视情况而定），或者直接展示
+                    // 用户提供的 URL 有很长的签名，直接展示即可
+                    const uniqueImages = [...new Set(foundImages)];
+                    displayImages(uniqueImages);
+                } else {
+                    log('警告：未能从输出消息中解析出图片链接。');
+                }
+
+            } catch (error) {
+                log(`发生错误: ${error.message}`);
+                console.error(error);
+                alert('执行出错，请查看日志');
+            } finally {
+                generateBtn.disabled = false;
+                btnText.textContent = '开始生成';
+                btnLoader.classList.add('hidden');
+            }
+        });
+
+        function displayImages(urls) {
+            resultSection.classList.remove('hidden');
+            imageGrid.innerHTML = ''; // 清空旧结果
+            
+            urls.forEach((url, index) => {
+                // 清理 URL 格式（去掉可能存在的反引号）
+                const cleanUrl = url.replace(/[`'"]/g, '').trim();
+                
+                const div = document.createElement('div');
+                div.className = 'group relative aspect-w-1 aspect-h-1 bg-gray-200 rounded-lg overflow-hidden shadow-md hover:shadow-xl transition h-64'; // 固定高度
+                
+                const img = document.createElement('img');
+                img.src = cleanUrl;
+                img.className = 'w-full h-full object-cover object-center cursor-pointer';
+                img.alt = `Generated Image ${index + 1}`;
+                img.onclick = () => window.open(cleanUrl, '_blank');
+                
+                // 下载按钮层
+                const overlay = document.createElement('div');
+                overlay.className = 'absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-40 transition flex items-center justify-center opacity-0 group-hover:opacity-100 pointer-events-none';
+                
+                const downloadBtn = document.createElement('button'); // 使用 button 而不是 a
+                downloadBtn.className = 'pointer-events-auto bg-white text-gray-900 px-4 py-2 rounded-full font-bold shadow hover:bg-gray-100 transform hover:scale-105 transition flex items-center text-sm cursor-pointer';
+                downloadBtn.innerHTML = `
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    下载
+                `;
+                
+                downloadBtn.onclick = async (e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    const originalText = downloadBtn.innerHTML;
+                    try {
+                        downloadBtn.textContent = '下载中...';
+                        const response = await fetch(cleanUrl);
+                        const blob = await response.blob();
+                        const blobUrl = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = blobUrl;
+                        a.download = `coze-gen-${Date.now()}-${index}.png`;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        URL.revokeObjectURL(blobUrl);
+                        downloadBtn.innerHTML = originalText;
+                    } catch (err) {
+                        console.error('Download failed', err);
+                        alert('自动下载失败，将打开图片请手动保存');
+                        window.open(cleanUrl, '_blank');
+                        downloadBtn.innerHTML = originalText;
+                    }
+                };
+
+                overlay.appendChild(downloadBtn);
+                div.appendChild(img);
+                div.appendChild(overlay);
+                imageGrid.appendChild(div);
+            });
+
+            // 设置“下载所有”按钮
+            if (urls.length > 0) {
+                downloadAllBtn.classList.remove('hidden');
+                downloadAllBtn.onclick = async () => {
+                    downloadAllBtn.disabled = true;
+                    downloadAllBtn.textContent = '正在打包下载...';
+                    
+                    for (let i = 0; i < urls.length; i++) {
+                        const cleanUrl = urls[i].replace(/[`'"]/g, '').trim();
+                        try {
+                            const response = await fetch(cleanUrl);
+                            const blob = await response.blob();
+                            const blobUrl = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = blobUrl;
+                            a.download = `coze-gen-${Date.now()}-${i}.png`;
+                            document.body.appendChild(a);
+                            a.click();
+                            document.body.removeChild(a);
+                            URL.revokeObjectURL(blobUrl);
+                            await new Promise(r => setTimeout(r, 500));
+                        } catch (e) {
+                            console.error(e);
+                        }
+                    }
+                    
+                    downloadAllBtn.disabled = false;
+                    downloadAllBtn.textContent = '下载所有图片';
+                };
+            }
+        }
+    </script>
+</body>
+</html>
